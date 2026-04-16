@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our NH Quiz</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; background: #0f172a; color: white; margin: 0; padding: 10px; }
+        #game-container { max-width: 500px; width: 100%; text-align: center; }
+        #map-img { width: 100%; border-radius: 12px; border: 2px solid #334155; background: #1e293b; aspect-ratio: 1/1; object-fit: cover; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); }
+        .ui-section { margin-top: 15px; }
+        input { padding: 12px; width: 60%; border-radius: 8px; border: 1px solid #334155; font-size: 16px; background: #1e293b; color: white; }
+        button { padding: 12px 15px; cursor: pointer; background: #2563eb; border: none; color: white; font-weight: bold; border-radius: 8px; margin: 5px; }
+        #final-answer { display: none; margin-top: 15px; padding: 15px; background: #1e293b; border-radius: 12px; border: 2px solid #2563eb; font-size: 1.2em; font-weight: bold; color: #60a5fa; }
+        #share-btn { background: #10b981; display: none; width: 80%; margin: 20px auto; font-size: 18px; }
+        .guess-row { margin: 8px 0; padding: 12px; background: #1e293b; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; border-left: 4px solid #64748b; }
+        .correct { border-left-color: #22c55e; background: #064e3b; }
+        .fail { border-left-color: #ef4444; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <h2 style="margin-bottom: 5px;">Our NH Quiz</h2>
+        <p id="status-text" style="margin-top: 0; color: #94a3b8; font-size: 0.9em;">Can you name this NH town? (6 tries left)</p>
+        
+        <img id="map-img" src="" alt="Loading satellite image...">
+        
+        <div id="final-answer"></div>
+
+        <div class="ui-section" id="input-area">
+            <input type="text" id="city-input" placeholder="Enter NH Town..." list="town-list">
+            <datalist id="town-list"></datalist>
+            <button onclick="makeGuess()" id="guess-btn">Guess</button>
+        </div>
+
+        <button id="share-btn" onclick="shareResults()">Copy Results 📋</button>
+
+        <div id="guesses-log" class="ui-section"></div>
+    </div>
+
+<script>
+    const MAPBOX_KEY = 'pk.eyJ1IjoiYWxpc3RhaXJjb2xlMSIsImEiOiJjbW8wbTlqMHgwOXQ2MzFwbndpYjAxZWw2In0.YjEMIINesS74z1Y6jWUY7w';
+    
+    // Towns List
+    const cities = [
+        {name:"Manchester",lat:42.9956,lon:-71.4548}, {name:"Nashua",lat:42.7654,lon:-71.4676},
+        {name:"Concord",lat:43.2081,lon:-71.5375}, {name:"Derry",lat:42.8806,lon:-71.3273},
+        {name:"Dover",lat:43.1979,lon:-70.8737}, {name:"Rochester",lat:43.3045,lon:-70.9756},
+        {name:"Salem",lat:42.7887,lon:-71.2014}, {name:"Merrimack",lat:42.8681,lon:-71.4842},
+        {name:"Londonderry",lat:42.8651,lon:-71.3739}, {name:"Hudson",lat:42.7645,lon:-71.4398},
+        {name:"Bedford",lat:42.9465,lon:-71.5159}, {name:"Portsmouth",lat:43.0718,lon:-70.7626},
+        {name:"Keene",lat:42.9337,lon:-72.2781}, {name:"Goffstown",lat:43.0204,lon:-71.5998},
+        {name:"Laconia",lat:43.5276,lon:-71.4704}, {name:"Milford",lat:42.8351,lon:-71.6495},
+        {name:"Hampton",lat:42.9376,lon:-70.8337}, {name:"Windham",lat:42.8006,lon:-71.3048},
+        {name:"Exeter",lat:42.9814,lon:-70.9478}, {name:"Hooksett",lat:43.0904,lon:-71.4659},
+        {name:"Lebanon",lat:43.6423,lon:-72.2518}, {name:"Durham",lat:43.1340,lon:-70.9264},
+        {name:"Pelham",lat:42.7345,lon:-71.3242}, {name:"Claremont",lat:43.3767,lon:-72.3468},
+        {name:"Somersworth",lat:43.2629,lon:-70.8651}, {name:"Hanover",lat:43.7022,lon:-72.2895},
+        {name:"Amherst",lat:42.8615,lon:-71.6256}, {name:"Raymond",lat:43.0362,lon:-71.1834},
+        {name:"Conway",lat:43.9792,lon:-71.1203}, {name:"Barrington",lat:43.2223,lon:-71.0476},
+        {name:"Newmarket",lat:43.0843,lon:-70.9395}, {name:"Weare",lat:43.0948,lon:-71.7306},
+        {name:"Hampstead",lat:42.8745,lon:-71.1831}, {name:"Berlin",lat:44.4687,lon:-71.1851},
+        {name:"Franklin",lat:43.4442,lon:-71.6465}, {name:"Hollis",lat:42.7409,lon:-71.5884},
+        {name:"Litchfield",lat:42.8526,lon:-71.4284}, {name:"Seabrook",lat:42.8937,lon:-70.8417},
+        {name:"Bow",lat:43.1317,lon:-71.5498}, {name:"Epping",lat:43.0365,lon:-71.0728},
+        {name:"Plaistow",lat:42.8406,lon:-71.0967}, {name:"Gilford",lat:43.5476,lon:-71.4059},
+        {name:"Stratham",lat:43.0245,lon:-70.9128}, {name:"Pembroke",lat:43.1467,lon:-71.4556},
+        {name:"Swanzey",lat:42.8706,lon:-72.2773}, {name:"Belmont",lat:43.4456,lon:-71.4848},
+        {name:"Atkinson",lat:42.8384,lon:-71.1476}, {name:"Meredith",lat:43.6576,lon:-71.5004},
+        {name:"Wolfeboro",lat:43.5906,lon:-71.2109}, {name:"Plymouth",lat:43.7570,lon:-71.6884},
+        {name:"Sandown",lat:42.9298,lon:-71.1853}, {name:"Rye",lat:43.0131,lon:-70.7712},
+        {name:"North Hampton",lat:42.9723,lon:-70.8301}, {name:"New Castle",lat:43.0712,lon:-70.7164},
+        {name:"Greenland",lat:43.0362,lon:-70.8331}, {name:"Newfields",lat:43.0367,lon:-70.9389},
+        {name:"Hampton Falls",lat:42.9220,lon:-70.8878}, {name:"Farmington",lat:43.3895,lon:-71.0656},
+        {name:"Peterborough",lat:42.8712,lon:-71.9515}, {name:"Auburn",lat:43.0031,lon:-71.3484},
+        {name:"Kingston",lat:42.9365,lon:-71.0526}, {name:"Newport",lat:43.3654,lon:-72.1729},
+        {name:"Rindge",lat:42.7531,lon:-72.0104}, {name:"Chester",lat:42.9573,lon:-71.2576},
+        {name:"Deerfield",lat:43.1462,lon:-71.2192}, {name:"Northwood",lat:43.1934,lon:-71.1473},
+        {name:"Lee",lat:43.1231,lon:-71.0117}, {name:"Candia",lat:42.9976,lon:-71.2859},
+        {name:"Fremont",lat:42.9881,lon:-71.1426}, {name:"New Durham",lat:43.4304,lon:-71.1645},
+        {name:"Madbury",lat:43.1679,lon:-70.9295}, {name:"Sanbornton",lat:43.4884,lon:-71.5837},
+        {name:"Bristol",lat:43.5912,lon:-71.7370}, {name:"Pittsfield",lat:43.3006,lon:-71.2709},
+        {name:"Brookline",lat:42.7337,lon:-71.6662}
+    ];
+
+    // Daily Logic
+    const START_DATE = new Date('2026-04-15T00:00:00'); 
+    function getDailyData(list) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const diff = today.getTime() - START_DATE.getTime();
+        const diffDays = Math.floor(diff / (1000 * 3600 * 24));
+        const index = diffDays % list.length;
+        return { town: list[index], number: diffDays + 1 };
+    }
+
+    const challenge = getDailyData(cities);
+    const targetCity = challenge.town;
+    const puzzleNumber = challenge.number;
+
+    const zoomLevels = [17.2, 15.3, 13.4, 11.5, 9.6, 8.0];
+    let currentTry = 0;
+    let emojiResults = [];
+    let isWinner = false;
+
+    // Build Dropdown
+    const datalist = document.getElementById('town-list');
+    [...cities].sort((a,b) => a.name.localeCompare(b.name)).forEach(c => {
+        let opt = document.createElement('option');
+        opt.value = c.name;
+        datalist.appendChild(opt);
+    });
+
+    function updateMap() {
+        const url = `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/${targetCity.lon},${targetCity.lat},${zoomLevels[currentTry]},0/600x600?access_token=${MAPBOX_KEY}`;
+        document.getElementById('map-img').src = url;
+        document.getElementById('status-text').innerText = `Can you name this NH town? (${6 - currentTry} tries left)`;
+    }
+
+    function getDistance(lat1, lon1, lat2, lon2) {
+        const R = 3958.8;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+    }
+
+    function getBearing(lat1, lon1, lat2, lon2) {
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const y = Math.sin(dLon) * Math.cos(lat2 * Math.PI / 180);
+        const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) - Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
+        let brng = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+        return directions[Math.round(brng / 45) % 8];
+    }
+
+    function makeGuess() {
+        const input = document.getElementById('city-input');
+        const guessName = input.value.trim();
+        const guessedCity = cities.find(c => c.name.toLowerCase() === guessName.toLowerCase());
+
+        if (!guessedCity) { alert("Town not found!"); return; }
+
+        const dist = getDistance(guessedCity.lat, guessedCity.lon, targetCity.lat, targetCity.lon);
+        const dir = getBearing(guessedCity.lat, guessedCity.lon, targetCity.lat, targetCity.lon);
+        const log = document.getElementById('guesses-log');
+        const row = document.createElement('div');
+        row.className = 'guess-row';
+
+        if (dist === 0) {
+            row.className += ' correct';
+            row.innerHTML = `<span>✅ ${guessedCity.name}</span> <span>Winner!</span>`;
+            emojiResults.push("🟩");
+            isWinner = true;
+            endGame(true);
+        } else {
+            currentTry++;
+            emojiResults.push("🟥");
+            row.innerHTML = `<span>❌ ${guessedCity.name}</span> <span>${dist} mi ${dir}</span>`;
+            if (currentTry < 6) {
+                updateMap();
+            } else {
+                row.className += ' fail';
+                endGame(false);
+            }
+        }
+        log.prepend(row);
+        input.value = "";
+    }
+
+    function endGame(win) {
+        document.getElementById('input-area').style.display = 'none';
+        document.getElementById('share-btn').style.display = 'block';
+        const answerBox = document.getElementById('final-answer');
+        answerBox.style.display = 'block';
+        
+        if (win) {
+            document.getElementById('status-text').innerText = "Winner!";
+            answerBox.innerText = "Correct! It was " + targetCity.name;
+        } else {
+            document.getElementById('status-text').innerText = "Game Over!";
+            answerBox.style.borderColor = "#ef4444";
+            answerBox.style.color = "#ef4444";
+            answerBox.innerText = "The town was: " + targetCity.name;
+            currentTry = 5;
+            updateMap();
+        }
+    }
+
+    function shareResults() {
+        const score = isWinner ? emojiResults.length : "X";
+        const grid = emojiResults.join("");
+        const shareText = `Our NH Quiz #${puzzleNumber}\nScore: ${score}/6\n${grid}\n${window.location.href}`;
+        navigator.clipboard.writeText(shareText).then(() => {
+            alert("Results copied to clipboard!");
+        });
+    }
+
+    updateMap();
+</script>
+</body>
+</html>
